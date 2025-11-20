@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Engine Master: SMK Pro Edition</title>
+    <meta name="description" content="Game Edukasi Simulasi Mesin 2-Tak dan 4-Tak untuk Siswa SMK">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap');
+        
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #0f1016;
+            color: #e0e0e0;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+        
+        .tech-font { font-family: 'Orbitron', sans-serif; }
+
+        /* UI Glassmorphism */
+        .glass-panel {
+            background: linear-gradient(135deg, rgba(30, 35, 50, 0.9), rgba(20, 20, 30, 0.98));
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(100, 200, 255, 0.15);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        canvas {
+            border-radius: 12px;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.8), 0 0 20px rgba(0, 200, 255, 0.1);
+            background: #15151a;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00f260 0%, #0575e6 100%);
+            box-shadow: 0 4px 15px rgba(0, 242, 96, 0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn-primary:active { transform: scale(0.95); }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #ff9966 0%, #ff5e62 100%);
+            box-shadow: 0 4px 15px rgba(255, 94, 98, 0.3);
+        }
+
+        .cycle-indicator {
+            background: rgba(255,255,255,0.05);
+            border-radius: 4px;
+            padding: 4px;
+            font-size: 0.75rem;
+            transition: all 0.3s;
+            opacity: 0.4;
+        }
+        .cycle-active {
+            background: rgba(0, 210, 255, 0.2);
+            color: #00d2ff;
+            border: 1px solid #00d2ff;
+            opacity: 1;
+            transform: scale(1.05);
+            box-shadow: 0 0 10px rgba(0, 210, 255, 0.4);
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0f1016; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col p-2 lg:p-4 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]">
+
+    <!-- SOUND CONTROLS -->
+    <button id="mute-btn" onclick="toggleMute()" class="fixed top-4 right-4 z-50 glass-panel p-3 text-cyan-400 hover:text-white transition">
+        <i class="fas fa-volume-up"></i>
+    </button>
+
+    <!-- 1. LOGIN SCREEN -->
+    <div id="login-screen" class="fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="glass-panel p-8 max-w-md w-full text-center border-t-4 border-cyan-500 relative overflow-hidden animate-fade-in">
+            <div class="mb-8">
+                <div class="inline-block p-4 rounded-full bg-cyan-900/30 mb-4 border border-cyan-500/30 animate-pulse">
+                    <i class="fas fa-cogs text-5xl text-cyan-400"></i>
+                </div>
+                <h1 class="text-4xl font-bold tech-font text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-blue-500">ENGINE MASTER</h1>
+                <p class="text-blue-300 text-sm tracking-widest uppercase mt-1">SMK Automotive Simulation</p>
+            </div>
+            
+            <div class="space-y-4 text-left">
+                <div>
+                    <label class="text-xs text-gray-400 uppercase font-bold ml-1">Nama Siswa</label>
+                    <input type="text" id="username" class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 outline-none transition font-mono" placeholder="Nama Lengkap">
+                </div>
+                <div>
+                    <label class="text-xs text-gray-400 uppercase font-bold ml-1">Kelas</label>
+                    <input type="text" id="userclass" class="w-full bg-black/40 border border-gray-700 rounded-lg px-4 py-3 text-white focus:border-cyan-500 outline-none transition font-mono" placeholder="Contoh: XII TKR 1">
+                </div>
+                
+                <div class="flex gap-2">
+                    <button onclick="showMaterial()" class="btn-secondary flex-1 py-3 rounded-lg font-bold text-white text-sm tracking-wider uppercase">
+                        <i class="fas fa-book mr-2"></i> Materi
+                    </button>
+                    <button onclick="initGame()" class="btn-primary flex-[2] py-3 rounded-lg font-bold text-white text-lg tracking-wider uppercase relative overflow-hidden group">
+                        <span class="relative z-10">Mulai Ujian <i class="fas fa-arrow-right ml-2"></i></span>
+                    </button>
+                </div>
+                <div id="connection-status" class="text-center text-xs text-gray-500 mt-2">Checking connection...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. MATERIAL MODAL -->
+    <div id="material-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-4xl h-[85vh] flex flex-col relative">
+            <button onclick="closeMaterial()" class="absolute top-4 right-4 text-gray-400 hover:text-white">
+                <i class="fas fa-times text-2xl"></i>
+            </button>
+            
+            <div class="p-6 border-b border-gray-700">
+                <h2 class="text-2xl font-bold text-cyan-400 tech-font"><i class="fas fa-book-open mr-2"></i> Materi Dasar Mesin</h2>
+            </div>
+            
+            <div class="p-6 overflow-y-auto text-gray-300 leading-relaxed space-y-8">
+                <!-- 4-Tak Section -->
+                <section>
+                    <h3 class="text-xl font-bold text-white mb-3 border-l-4 border-blue-500 pl-3">Mesin 4-Tak (Four Stroke)</h3>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div class="bg-gray-800/50 p-4 rounded-lg">
+                            <strong class="text-blue-400 block mb-1">1. Langkah Hisap (Intake)</strong>
+                            <p class="text-sm">Piston bergerak dari TMA ke TMB. Katup masuk (Intake) terbuka. Campuran udara & bahan bakar masuk ke silinder karena kevakuman.</p>
+                        </div>
+                        <div class="bg-gray-800/50 p-4 rounded-lg">
+                            <strong class="text-blue-400 block mb-1">2. Langkah Kompresi</strong>
+                            <p class="text-sm">Piston bergerak dari TMB ke TMA. Kedua katup tertutup. Campuran dimampatkan, suhu dan tekanan naik drastis.</p>
+                        </div>
+                        <div class="bg-gray-800/50 p-4 rounded-lg">
+                            <strong class="text-yellow-500 block mb-1">3. Langkah Usaha (Power)</strong>
+                            <p class="text-sm">Sesaat sebelum TMA, busi memercik. Terjadi ledakan yang mendorong piston dari TMA ke TMB dengan kuat. Ini tenaga mesin.</p>
+                        </div>
+                        <div class="bg-gray-800/50 p-4 rounded-lg">
+                            <strong class="text-red-400 block mb-1">4. Langkah Buang (Exhaust)</strong>
+                            <p class="text-sm">Piston bergerak dari TMB ke TMA. Katup buang terbuka. Gas sisa pembakaran didorong keluar ke knalpot.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2-Tak Section -->
+                <section>
+                    <h3 class="text-xl font-bold text-white mb-3 border-l-4 border-orange-500 pl-3">Mesin 2-Tak (Two Stroke)</h3>
+                    <p class="text-sm mb-3">Menghasilkan tenaga setiap 1 putaran kruk as (360°). Tidak memiliki mekanisme katup (valve) seperti 4-tak, melainkan menggunakan saluran (port).</p>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div class="bg-gray-800/50 p-4 rounded-lg">
+                            <strong class="text-orange-400 block mb-1">1. Langkah Turun (TMA ke TMB)</strong>
+                            <p class="text-sm">Terjadi 2 proses: <strong>Usaha</strong> (akibat ledakan di atas piston) dan <strong>Bilas/Buang</strong> (saat piston membuka lubang buang). Di bawah piston, campuran baru ditekan ke ruang bakar (kompresi karter).</p>
+                        </div>
+                        <div class="bg-gray-800/50 p-4 rounded-lg">
+                            <strong class="text-orange-400 block mb-1">2. Langkah Naik (TMB ke TMA)</strong>
+                            <p class="text-sm">Terjadi 2 proses: <strong>Kompresi</strong> (di atas piston) dan <strong>Hisap</strong> (di bawah piston/karter menghisap gas baru dari karburator).</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. MAIN GAME UI -->
+    <div id="game-ui" class="hidden flex-col w-full max-w-6xl mx-auto h-[95vh] gap-3">
+        
+        <!-- Header -->
+        <div class="glass-panel p-3 flex justify-between items-center shadow-lg z-10">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-gray-700 to-black flex items-center justify-center border border-gray-600">
+                    <i class="fas fa-user text-cyan-400 text-sm"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white leading-none" id="player-name-display">Player</h3>
+                    <span class="text-xs text-gray-400" id="player-class-display">Class</span>
+                </div>
+            </div>
+            
+            <div class="text-center hidden md:block">
+                <div class="tech-font text-xl text-cyan-400 tracking-widest" id="engine-mode-title">4-STROKE</div>
+            </div>
+
+            <div class="flex gap-4 text-right">
+                <div>
+                    <div class="text-[10px] text-gray-400 uppercase">Score</div>
+                    <div class="text-xl font-bold text-yellow-400 tech-font" id="score-display">000</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-gray-400 uppercase">Time</div>
+                    <div class="text-xl font-bold text-white tech-font" id="timer-display">00:00</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex flex-col lg:flex-row gap-3 flex-1 min-h-0">
+            
+            <!-- LEFT: ENGINE -->
+            <div class="glass-panel flex-[2] flex flex-col p-1 relative overflow-hidden group">
+                <div class="relative flex-1 bg-[#1a1a20] rounded-lg overflow-hidden border border-gray-800/50">
+                    <canvas id="engineCanvas" class="w-full h-full object-contain"></canvas>
+                    
+                    <div class="absolute top-4 left-4 bg-black/60 backdrop-blur px-3 py-1 rounded border-l-2 border-cyan-500">
+                        <div class="text-[10px] text-gray-400">RPM</div>
+                        <div class="text-lg font-mono text-white" id="rpm-text">850</div>
+                    </div>
+                    
+                    <div class="absolute bottom-4 right-4">
+                        <div class="bg-cyan-900/80 text-cyan-300 px-4 py-1 rounded-full text-sm font-bold border border-cyan-500/50 shadow-[0_0_15px_rgba(0,255,255,0.3)]" id="stroke-badge">
+                            INTAKE
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-1 mt-2" id="stroke-indicators">
+                    <div id="ind-intake" class="cycle-indicator text-center">INTAKE<br><span class="text-[9px]">HISAP</span></div>
+                    <div id="ind-comp" class="cycle-indicator text-center">COMP<br><span class="text-[9px]">KOMPRESI</span></div>
+                    <div id="ind-power" class="cycle-indicator text-center">POWER<br><span class="text-[9px]">USAHA</span></div>
+                    <div id="ind-exhaust" class="cycle-indicator text-center">EXHAUST<br><span class="text-[9px]">BUANG</span></div>
+                </div>
+            </div>
+
+            <!-- RIGHT: PANEL -->
+            <div class="glass-panel flex-1 flex flex-col p-4 relative">
+                <!-- Idle State -->
+                <div id="idle-panel" class="flex-1 flex flex-col items-center justify-center text-center opacity-60">
+                    <div class="w-24 h-24 rounded-full border-4 border-gray-700 border-t-cyan-500 animate-spin mb-4"></div>
+                    <p class="text-cyan-400 font-bold">SIMULASI BERJALAN...</p>
+                    <p class="text-xs text-gray-400 mt-2">Analisa gerakan piston dan katup.</p>
+                </div>
+
+                <!-- Question State -->
+                <div id="question-panel" class="hidden absolute inset-0 bg-[#15151e] z-20 p-4 flex flex-col rounded-xl animate-slide-up">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="bg-yellow-600 text-white text-[10px] font-bold px-2 py-1 rounded">SOAL UJIAN</span>
+                        <div class="w-full max-w-[100px] h-1 bg-gray-700 rounded-full mt-2 ml-3">
+                            <div id="q-timer-bar" class="h-full bg-yellow-500 rounded-full w-full transition-all duration-1000 ease-linear"></div>
+                        </div>
+                    </div>
+                    
+                    <h3 class="text-lg font-bold text-white leading-snug mb-4" id="q-text">...</h3>
+                    
+                    <div class="flex-1 space-y-2 overflow-y-auto" id="q-options"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. LEADERBOARD OVERLAY -->
+    <div id="leaderboard-screen" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-2xl flex flex-col max-h-[80vh] animate-scale-in">
+            <div class="p-6 text-center border-b border-gray-700 bg-gradient-to-b from-gray-800 to-transparent rounded-t-xl">
+                <h2 class="text-3xl font-bold tech-font text-yellow-400 mb-1">HASIL AKHIR</h2>
+                <p class="text-gray-400 text-sm" id="leaderboard-status">Klasemen</p>
+                
+                <div class="mt-4 inline-block px-6 py-2 bg-gray-700/50 rounded-lg border border-gray-600">
+                    <span class="text-gray-400 text-xs uppercase block">Skor Kamu</span>
+                    <span class="text-3xl font-bold text-white" id="final-score-display">0</span>
+                </div>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-0 custom-scrollbar">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-gray-800/80 text-gray-400 sticky top-0 backdrop-blur-sm">
+                        <tr>
+                            <th class="p-4 font-normal">Rank</th>
+                            <th class="p-4 font-normal">Siswa</th>
+                            <th class="p-4 font-normal text-right">Skor</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-list" class="divide-y divide-gray-800"></tbody>
+                </table>
+            </div>
+            
+            <div class="p-4 border-t border-gray-700 flex justify-center">
+                <button onclick="location.reload()" class="px-6 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded font-bold transition w-full md:w-auto">
+                    <i class="fas fa-redo mr-2"></i> Ujian Ulang
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, query, limit, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- HYBRID DATA SERVICE (ONLINE/OFFLINE) ---
+        const DataService = {
+            isOnline: false,
+            db: null,
+            auth: null,
+            appId: 'engine-master-v1',
+
+            init: async function() {
+                const statusEl = document.getElementById('connection-status');
+                
+                // Cek apakah ada config firebase (untuk environment tertentu)
+                // Jika di GitHub Pages (tanpa variabel global), ini akan false
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    try {
+                        const config = JSON.parse(__firebase_config);
+                        const app = initializeApp(config);
+                        this.auth = getAuth(app);
+                        this.db = getFirestore(app);
+                        
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(this.auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(this.auth);
+                        }
+                        
+                        if (typeof __app_id !== 'undefined') this.appId = __app_id;
+                        
+                        this.isOnline = true;
+                        statusEl.innerText = "🟢 Mode Online (Global Leaderboard)";
+                        statusEl.classList.add('text-green-500');
+                    } catch (e) {
+                        console.warn("Firebase Init Failed, switching to offline:", e);
+                        this.goOffline(statusEl);
+                    }
+                } else {
+                    this.goOffline(statusEl);
+                }
+            },
+
+            goOffline: function(el) {
+                this.isOnline = false;
+                el.innerText = "⚪ Mode Offline (Local Leaderboard)";
+                el.classList.add('text-gray-400');
+            },
+
+            saveScore: async function(name, cls, score) {
+                const data = { name, class: cls, score, timestamp: Date.now() };
+                
+                if (this.isOnline && this.auth?.currentUser) {
+                    try {
+                        await addDoc(collection(this.db, 'artifacts', this.appId, 'public', 'data', 'scores_pro'), data);
+                    } catch (e) { console.error("Save failed", e); }
+                } else {
+                    // Local Storage Fallback
+                    const localScores = JSON.parse(localStorage.getItem('engine_scores') || '[]');
+                    localScores.push(data);
+                    localStorage.setItem('engine_scores', JSON.stringify(localScores));
+                }
+            },
+
+            getLeaderboard: async function() {
+                let scores = [];
+                if (this.isOnline && this.db) {
+                    try {
+                        const q = query(collection(this.db, 'artifacts', this.appId, 'public', 'data', 'scores_pro'), orderBy('score', 'desc'), limit(50));
+                        const snap = await getDocs(q);
+                        snap.forEach(doc => scores.push(doc.data()));
+                    } catch(e) {
+                        console.log("Fetch failed, trying local");
+                    }
+                }
+                
+                if (scores.length === 0) {
+                    scores = JSON.parse(localStorage.getItem('engine_scores') || '[]');
+                }
+                
+                // Sort descending
+                return scores.sort((a,b) => b.score - a.score).slice(0, 50);
+            }
+        };
+
+        // --- AUDIO SYSTEM ---
+        const AudioSys = {
+            ctx: null,
+            engineOsc: null,
+            isMuted: false,
+            
+            init: function() {
+                window.AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            },
+            
+            // Simple synthesized sounds to avoid external files
+            playTone: function(freq, type, duration) {
+                if(this.isMuted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            },
+
+            playClick: function() { this.playTone(1200, 'sine', 0.1); },
+            playCorrect: function() { 
+                this.playTone(600, 'triangle', 0.1); 
+                setTimeout(() => this.playTone(900, 'triangle', 0.2), 100);
+            },
+            playWrong: function() { this.playTone(150, 'sawtooth', 0.4); },
+
+            startEngineSound: function() {
+                if(this.isMuted || !this.ctx || this.engineOsc) return;
+                this.engineOsc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                this.engineOsc.type = 'sawtooth';
+                this.engineOsc.frequency.value = 50;
+                
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 400;
+
+                this.engineOsc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                gain.gain.value = 0.05;
+                this.engineOsc.start();
+            },
+
+            stopEngineSound: function() {
+                if(this.engineOsc) { this.engineOsc.stop(); this.engineOsc = null; }
+            },
+
+            updateRPM: function(rpm) {
+                if(this.engineOsc && !this.isMuted) {
+                    this.engineOsc.frequency.setTargetAtTime(50 + (rpm/100), this.ctx.currentTime, 0.1);
+                }
+            }
+        };
+
+        // --- GAME ENGINE ---
+        let state = {
+            user: null,
+            score: 0,
+            timer: 0,
+            angle: 0,
+            mode: '4-stroke',
+            rpm: 800,
+            paused: false,
+            timerInterval: null
+        };
+
+        const questions = {
+            '4-stroke': [
+                { deg: 140, q: "Langkah HISAP: Piston bergerak dari TMA ke TMB, katup masuk terbuka. Apa yang masuk?", opts: ["Udara & Bensin", "Oli Samping", "Gas Buang", "Air"], a: 0 },
+                { deg: 340, q: "Langkah KOMPRESI: Saat piston bergerak ke atas, apa yang terjadi pada kedua katup?", opts: ["Terbuka", "Tertutup Rapat", "Hanya Buang Buka", "Hanya Masuk Buka"], a: 1 },
+                { deg: 380, q: "Langkah USAHA: Apa yang memicu ledakan di ruang bakar?", opts: ["Tekanan Oli", "Injektor", "Percikan Busi", "Putaran Roda"], a: 2 },
+                { deg: 600, q: "Langkah BUANG: Gas sisa pembakaran didorong keluar melalui?", opts: ["Katup Masuk", "Karter", "Katup Buang", "Filter Udara"], a: 2 }
+            ],
+            '2-stroke': [
+                { deg: 100, q: "Mesin 2-Tak menghasilkan tenaga setiap berapa putaran kruk as?", opts: ["2 Putaran", "1 Putaran", "4 Putaran", "Setengah"], a: 1 },
+                { deg: 200, q: "Di ruang karter (bawah piston) saat piston bergerak ke atas, terjadi proses?", opts: ["Pembuangan", "Usaha", "Penghisapan", "Pembilasan"], a: 2 },
+                { deg: 350, q: "Saat piston bergerak ke bawah, campuran di karter ditekan ke ruang bakar. Ini disebut?", opts: ["Kompresi Primer/Bilas", "Kompresi Sekunder", "Langkah Buang", "Langkah Idle"], a: 0 }
+            ]
+        };
+
+        let questionQueue = [];
+        const canvas = document.getElementById('engineCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // --- VISUAL FUNCTIONS ---
+        function resize() {
+            const p = canvas.parentElement;
+            canvas.width = p.clientWidth * window.devicePixelRatio;
+            canvas.height = p.clientHeight * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            state.w = p.clientWidth;
+            state.h = p.clientHeight;
+        }
+        window.addEventListener('resize', resize);
+
+        function drawMetallicRect(ctx, x, y, w, h, c1, c2) {
+            const g = ctx.createLinearGradient(x, y, x+w, y);
+            g.addColorStop(0, c1); g.addColorStop(0.5, '#fff'); g.addColorStop(1, c2);
+            ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+        }
+
+        function draw() {
+            if(!state.w) resize();
+            const { w, h, angle, mode } = state;
+            const cx = w/2, cy = h*0.65;
+            
+            // Config
+            const cr = h*0.12, rl = h*0.32, pw = w*0.25, ph = h*0.15;
+            const rad = (angle * Math.PI)/180;
+            
+            // Kinematics
+            const px = cx + cr * Math.sin(rad);
+            const py = cy + cr * Math.cos(rad);
+            const ra = Math.asin((cr * Math.sin(rad))/rl);
+            const ppy = py - (rl * Math.cos(ra));
+            const ptop = ppy - ph*0.6;
+
+            ctx.clearRect(0,0,w,h);
+
+            // 1. Cylinder
+            ctx.fillStyle = '#222';
+            ctx.fillRect(cx - pw/2 - 10, h*0.1, pw+20, cy - h*0.1);
+            
+            // 2. Gas Chamber
+            let col = 'rgba(0,0,0,0)', spark = false;
+            if(mode === '4-stroke') {
+                if(angle<180) col='rgba(0,200,255,0.3)'; // Intake
+                else if(angle<360) col=`rgba(0,100,255,${0.3+(angle-180)/360})`; // Comp
+                else if(angle<540) { col=`rgba(255,100,0,${1-(angle-360)/360})`; if(angle<380) spark=true; } // Power
+                else col='rgba(100,100,100,0.4)'; // Exh
+            } else {
+                if(angle<120) { col='rgba(255,100,0,0.7)'; if(angle<20) spark=true; }
+                else if(angle>240) col='rgba(0,100,255,0.4)';
+            }
+            
+            ctx.fillStyle = '#1a1a1a'; ctx.fillRect(cx-pw/2, h*0.1, pw, cy-h*0.1);
+            ctx.fillStyle = col; ctx.fillRect(cx-pw/2, h*0.1, pw, ptop - h*0.1);
+
+            // 3. Piston
+            drawMetallicRect(ctx, cx-pw/2, ptop, pw, ph, '#7f8c8d', '#95a5a6');
+            ctx.fillStyle='#333'; ctx.fillRect(cx-pw/2, ptop+10, pw, 2); ctx.fillRect(cx-pw/2, ptop+20, pw, 2);
+
+            // 4. Rod
+            ctx.save(); ctx.translate(cx, ppy); ctx.rotate(-ra);
+            drawMetallicRect(ctx, -7, 0, 14, Math.hypot(px-cx, py-ppy), '#bdc3c7', '#7f8c8d');
+            ctx.restore();
+
+            // 5. Crank
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(-rad);
+            ctx.beginPath(); ctx.arc(0,0,cr+10,0,Math.PI,true); ctx.lineTo(0,-20); ctx.fillStyle='#555'; ctx.fill();
+            ctx.beginPath(); ctx.moveTo(-10,0); ctx.lineTo(-10,cr); ctx.lineTo(10,cr); ctx.lineTo(10,0); ctx.fillStyle='#777'; ctx.fill();
+            ctx.restore();
+
+            // 6. Valves (4T)
+            if(mode === '4-stroke') {
+                const io = angle<190, eo = angle>530 && angle<730;
+                ctx.fillStyle = io?'#0f0':'#888'; ctx.fillRect(cx-30, h*0.1-10+(io?10:0), 20, 4); ctx.fillRect(cx-22, h*0.1-30, 4, 20);
+                ctx.fillStyle = eo?'#f00':'#888'; ctx.fillRect(cx+10, h*0.1-10+(eo?10:0), 20, 4); ctx.fillRect(cx+18, h*0.1-30, 4, 20);
+            }
+
+            // Spark
+            ctx.fillStyle='#eee'; ctx.fillRect(cx-4, h*0.1-25, 8, 25);
+            if(spark) {
+                ctx.shadowBlur=20; ctx.shadowColor='yellow'; ctx.fillStyle='#ff0';
+                ctx.beginPath(); ctx.arc(cx, h*0.1+5, 8, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+            }
+
+            updateUI(angle);
+        }
+
+        function updateUI(angle) {
+            if(state.mode !== '4-stroke') return;
+            const ids = ['ind-intake', 'ind-comp', 'ind-power', 'ind-exhaust'];
+            ids.forEach(id => document.getElementById(id).classList.remove('cycle-active'));
+            let idx = 0, txt = "INTAKE";
+            if(angle>=180 && angle<360) { idx=1; txt="COMPRESSION"; }
+            else if(angle>=360 && angle<540) { idx=2; txt="POWER"; }
+            else if(angle>=540) { idx=3; txt="EXHAUST"; }
+            document.getElementById(ids[idx]).classList.add('cycle-active');
+            document.getElementById('stroke-badge').innerText = txt;
+        }
+
+        // --- LOGIC ---
+        window.showMaterial = () => document.getElementById('material-modal').classList.remove('hidden');
+        window.closeMaterial = () => document.getElementById('material-modal').classList.add('hidden');
+
+        window.initGame = async () => {
+            const n = document.getElementById('username').value;
+            const c = document.getElementById('userclass').value;
+            if(!n || !c) return alert("Mohon isi Nama dan Kelas!");
+
+            state.user = { name: n, cls: c };
+            document.getElementById('player-name-display').innerText = n;
+            document.getElementById('player-class-display').innerText = c;
+
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('game-ui').classList.remove('hidden');
+            document.getElementById('game-ui').classList.add('flex');
+
+            AudioSys.init();
+            AudioSys.playClick();
+            resize();
+            
+            startLevel('4-stroke');
+            requestAnimationFrame(loop);
+            state.timerInterval = setInterval(() => {
+                if(!state.paused) {
+                    state.timer++;
+                    const m = String(Math.floor(state.timer/60)).padStart(2,'0');
+                    const s = String(state.timer%60).padStart(2,'0');
+                    document.getElementById('timer-display').innerText = `${m}:${s}`;
+                }
+            }, 1000);
+            
+            AudioSys.startEngineSound();
+            setTimeout(() => AudioSys.updateRPM(800), 500);
+        };
+
+        function startLevel(m) {
+            state.mode = m; state.angle = 0;
+            questionQueue = [...questions[m]];
+            document.getElementById('engine-mode-title').innerText = m.toUpperCase();
+            if(m === '2-stroke') {
+                document.getElementById('stroke-indicators').innerHTML = `
+                    <div class="cycle-indicator text-center col-span-2 cycle-active">TMA ⮕ TMB<br>(USAHA + BILAS)</div>
+                    <div class="cycle-indicator text-center col-span-2">TMB ⮕ TMA<br>(KOMPRESI + HISAP)</div>
+                `;
+            }
+        }
+
+        function loop() {
+            if(!state.paused) {
+                state.angle += (state.rpm/60) * 0.3;
+                const max = state.mode==='4-stroke'?720:360;
+                
+                if(state.angle >= max) {
+                    state.angle = 0;
+                    if(questionQueue.length===0) {
+                        if(state.mode==='4-stroke') startLevel('2-stroke');
+                        else finish();
+                    }
+                }
+
+                if(questionQueue.length>0) {
+                    const nq = questionQueue[0];
+                    if(state.angle >= nq.deg && state.angle < nq.deg+20) ask(questionQueue.shift());
+                }
+                
+                if(Math.random()>0.9) AudioSys.updateRPM(state.rpm + Math.random()*40 - 20);
+            }
+            draw();
+            if(state.mode) requestAnimationFrame(loop);
+        }
+
+        function ask(q) {
+            state.paused = true;
+            AudioSys.updateRPM(0);
+            AudioSys.playClick();
+            
+            const p = document.getElementById('question-panel');
+            p.classList.remove('hidden');
+            document.getElementById('idle-panel').classList.add('hidden');
+            document.getElementById('q-text').innerText = q.q;
+            
+            const c = document.getElementById('q-options'); c.innerHTML='';
+            q.opts.forEach((o,i) => {
+                const b = document.createElement('button');
+                b.className = "w-full p-3 text-left bg-gray-700/50 hover:bg-cyan-900/50 border border-gray-600 rounded text-sm transition active:scale-95";
+                b.innerHTML = `<b class="text-cyan-400 mr-2">${String.fromCharCode(65+i)}.</b> ${o}`;
+                b.onclick = () => ans(i, q.a);
+                c.appendChild(b);
+            });
+
+            // Timer logic
+            const bar = document.getElementById('q-timer-bar'); bar.style.width='100%';
+            let t = 100;
+            state.qTimer = setInterval(() => {
+                t--; bar.style.width=t+'%';
+                if(t<=0) ans(-1, q.a);
+            }, 150); // ~15 sec
+        }
+
+        function ans(i, corr) {
+            clearInterval(state.qTimer);
+            const isCorr = i===corr;
+            if(isCorr) { state.score+=100; AudioSys.playCorrect(); } 
+            else AudioSys.playWrong();
+            document.getElementById('score-display').innerText = state.score;
+
+            const btns = document.getElementById('q-options').children;
+            if(i>=0) btns[i].classList.add(isCorr?'bg-green-600':'bg-red-600');
+            if(!isCorr && i!==-1) btns[corr].classList.add('bg-green-600', 'border-green-400');
+
+            setTimeout(() => {
+                document.getElementById('question-panel').classList.add('hidden');
+                document.getElementById('idle-panel').classList.remove('hidden');
+                state.paused = false;
+                AudioSys.updateRPM(800);
+            }, 2000);
+        }
+
+        async function finish() {
+            state.paused = true; state.mode = null;
+            AudioSys.stopEngineSound();
+            clearInterval(state.timerInterval);
+
+            document.getElementById('game-ui').classList.add('hidden');
+            const lb = document.getElementById('leaderboard-screen');
+            lb.classList.remove('hidden'); lb.classList.add('flex');
+            document.getElementById('final-score-display').innerText = state.score;
+
+            document.getElementById('leaderboard-status').innerText = DataService.isOnline ? "Klasemen Global (Online)" : "Klasemen Lokal (Offline)";
+
+            await DataService.saveScore(state.user.name, state.user.cls, state.score);
+            const data = await DataService.getLeaderboard();
+            
+            const tbody = document.getElementById('leaderboard-list');
+            tbody.innerHTML = '';
+            data.forEach((d, i) => {
+                const row = document.createElement('tr');
+                const isMe = d.name === state.user.name && d.score === state.score;
+                row.className = isMe ? "bg-cyan-900/30 text-white font-bold border-l-2 border-cyan-400" : "text-gray-400 hover:bg-gray-800";
+                row.innerHTML = `<td class="p-4">${i+1}</td><td class="p-4">${d.name} <span class="text-xs opacity-50">${d.class}</span></td><td class="p-4 text-right text-yellow-400 font-mono">${d.score}</td>`;
+                tbody.appendChild(row);
+            });
+        }
+
+        window.toggleMute = () => {
+            AudioSys.isMuted = !AudioSys.isMuted;
+            document.getElementById('mute-btn').innerHTML = AudioSys.isMuted ? '<i class="fas fa-volume-mute text-red-400"></i>' : '<i class="fas fa-volume-up text-cyan-400"></i>';
+            if(AudioSys.isMuted) AudioSys.stopEngineSound();
+            else if(!state.paused && state.mode) AudioSys.startEngineSound();
+        };
+
+        // Start Init
+        DataService.init();
+    </script>
+</body>
+</html>
